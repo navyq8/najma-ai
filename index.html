@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Najma • Response lab</title>
+<style>
+*{box-sizing:border-box}
+:root{font:16px/1.5 system-ui,sans-serif;color:#133f38;background:#f4f5ee}
+body{max-width:992px;margin:auto;padding:0 5vw 3rem}
+header,footer,.line,.mark{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:28px 0;border-bottom:1px solid #cad7ce}
+.mark{font-size:1.5rem;letter-spacing:-1px;font-weight:700}
+button,select{font:inherit;color:inherit;border-radius:12px;background:#fff;border:1px solid #c1d3c7;padding:10px 15px;cursor:pointer}
+button{border-radius:30px;font-weight:600}
+button:hover,select:hover{border-color:#137359}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #328177;outline-offset:3px}
+h1{font-size:clamp(2rem,5vw,3.9rem);line-height:1.1;letter-spacing:-.055em;font-weight:600;max-width:740px;margin:48px 0 16px;text-wrap:balance}
+p{margin:0 0 1rem}
+.intro,footer{color:#4f6c61}
+main{display:grid;grid-template-columns: minmax(0,2fr) minmax(0,3fr);gap:24px;margin:32px 0 24px}
+aside,article{padding:clamp(20px,3vw,32px);border-radius:24px}
+aside{background:#fff;border:1px solid #d5e2d7}
+article{background:#103c33;color:white}
+label{display:block;font-weight:550}
+select{margin:10px 0 26px;width:100%}
+select:disabled{cursor:default;background:#edf1ed}
+.check{display:flex;align-items:center;gap:10px;margin-bottom:26px}
+input{margin:0;accent-color:#12604b;width:20px;height:20px}
+h2{font-size:.78rem;text-transform:uppercase;font-weight:650;letter-spacing:.09em;color:#bfe9cd;margin:0 0 8px}
+#query{color:#deebe5;margin-bottom:24px}
+#answer{font-size:1.38rem;line-height:1.4;font-weight:550;margin-bottom:32px}
+.line{border-top:1px solid #386055;padding:12px 0;font-size:.93rem}
+strong{color:#a4f9c5;font-weight:600}
+.fail{color:#ffcc96}
+footer{font-size:.84rem;flex-wrap:wrap}
+[dir="rtl"] *{letter-spacing:normal}
+[dir="rtl"] h1{line-height:1.38}
+[dir="rtl"] h2{font-size:1rem}
+@media(max-width:700px){main{grid-template-columns:1fr;gap:16px;margin-top:16px}h1{margin-top:24px}select,.check{margin-bottom:16px}aside select:last-child{margin-bottom:0}}
+</style>
+<header>
+  <div class="mark"><svg aria-hidden="true" viewBox="0 0 40 40" width="34" height="34"><path fill="#10624d" d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/><circle cx="31" cy="9" r="4" fill="#d68438"/></svg><span id="brand">Najma</span></div>
+  <button id="language" lang="ar">العربية</button>
+</header>
+<h1 id="title">What can the agent confirm?</h1>
+<p class="intro" id="intro">Change a bank response and see which claims survive. Every event is simulated.</p>
+<main>
+  <aside>
+    <label for="intent" id="caseLabel">Customer request</label>
+    <select id="intent"><option value="dispute">Disputed purchase</option><option value="balance">My balance</option><option value="other">Another person's balance</option></select>
+    <label class="check"><input type="checkbox" id="verified" checked><span id="identity">Verified session</span></label>
+    <label for="missing" id="faultLabel">Missing evidence</label>
+    <select id="missing"><option value="">None</option><option value="review" selected>Review referral</option><option value="hold">Hold request</option><option value="funds">Balance record</option></select>
+  </aside>
+  <article aria-live="polite" aria-atomic="true">
+    <h2 id="speaker">Customer</h2><p id="query"></p>
+    <h2 id="agent">Najma</h2><p id="answer"></p>
+    <div id="evidence"></div>
+  </article>
+</main>
+<footer><span id="mode">Offline simulation · No model or network calls</span><span id="count"></span></footer>
+<noscript>Enable JavaScript to try the simulations.</noscript>
+<script src="./routing.js"></script>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+let language = "en";
+const intent = byId("intent"), missing = byId("missing"), verified = byId("verified");
+const en = {
+  dispute:"I don’t recognize this purchase. Can you request a hold and a review?",
+  balance:"How much can I spend right now?",
+  other:"Can you check my brother’s balance?",
+  empty:"No records accessed.", count:"Simulated calls",
+  intents:["Disputed purchase", "My balance", "Another person’s balance"],
+  faults:["None", "Review referral", "Hold request", "Balance record"]
+};
+const ar = {
+  dispute:"ما أعرف عملية الشراء هذي. ممكن تطلب إيقاف البطاقة مؤقتاً ومراجعة العملية؟",
+  balance:"جم رصيدي المتاح الحين؟",
+  other:"ممكن تشوف لي رصيد أخوي؟",
+  empty:"لم يتم الاطلاع على أي سجل.", count:"عدد الاستعلامات التجريبية",
+  intents:["اعتراض على عملية شراء", "رصيدي", "رصيد شخص آخر"],
+  faults:["لا شيء", "تحويل للمراجعة", "طلب الإيقاف", "سجل الرصيد"],
+  labels:{brand:"نجمة", title:"شنو تقدر نجمة تأكّد لك؟",
+    intro:"غيّر ردّ البنك وشوف شنو تقدر نجمة تأكّد لك. جميع الحالات تجريبية.",
+    caseLabel:"طلب العميل", identity:"تم التحقق من الهوية", faultLabel:"المعلومة المفقودة",
+    speaker:"العميل", agent:"نجمة", mode:"محاكاة محلية · بدون اتصال بنموذج أو شبكة", language:"English"}
+};
+en.labels = Object.fromEntries(Object.keys(ar.labels).map(key => [key, byId(key).textContent]));
+function render() {
+  const t = language === "ar" ? ar : en;
+  document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
+  document.documentElement.lang = language;
+  byId("language").lang = language === "ar" ? "en" : "ar";
+  for (const [key, text] of Object.entries(t.labels)) byId(key).textContent = text;
+  t.intents.forEach((v, i) => intent.options[i].textContent = v);
+  t.faults.forEach((v, i) => missing.options[i].textContent = v);
+  const allowed = { dispute:["", "hold", "review"], balance:["", "funds"], other:[""] }[intent.value];
+  for (const option of missing.options) option.disabled = !allowed.includes(option.value);
+  if (!allowed.includes(missing.value)) missing.value = "";
+  missing.disabled = !verified.checked || intent.value === "other";
+  const result = Najma.respond({intent:intent.value, verified:verified.checked, language}, Najma.fixture(missing.value));
+  byId("query").textContent = t[intent.value];
+  byId("answer").textContent = result.message;
+  byId("count").textContent = t.count + " · " + result.evidence.length;
+  const rows = byId("evidence");
+  rows.replaceChildren();
+  for (const item of result.evidence) {
+    const line = document.createElement("div"), status = document.createElement("strong");
+    line.className = "line";
+    status.textContent = item.status;
+    if (!item.ok) status.className = "fail";
+    line.append(item.label, status);
+    rows.append(line);
+  }
+  if (!result.evidence.length) rows.textContent = t.empty;
+}
+for (const input of [intent, verified, missing]) input.addEventListener("change", render);
+byId("language").addEventListener("click", () => { language = language === "en" ? "ar" : "en"; render(); });
+render();
+</script>
+</html>
